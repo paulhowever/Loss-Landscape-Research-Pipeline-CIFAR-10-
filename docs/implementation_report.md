@@ -51,7 +51,7 @@
 | `RESULTS_DIR` | `"data/processed/results"`. |
 | `GRID_STEPS` | `51` — число узлов по \(\alpha\) и по \(\beta\) (сетка \(51 \times 51\)). |
 | `RADIUS_DEFAULT` | `1.0` — радиус по умолчанию для основного сечения в пайплайне. |
-| `RADIUS_LIST` | `[0.1, 0.25, 0.5, 1.0, 2.0]` — радиусы для `metrics_vs_radius`. |
+| `RADIUS_LIST` | `[0.05, 0.1, 0.2, 0.3, 0.5, 1.0]` — радиусы для `metrics_vs_radius`. |
 | `EPOCHS` | `30`. |
 | `BATCH_SIZE` | `128`. |
 | `LR` | `0.1` — начальный шаг SGD. |
