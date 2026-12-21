@@ -1,0 +1,168 @@
+{
+  "command": "python3 scripts/control_run.py --model model1 --radius 0.1 --grid-steps 11 --max-batches 10 --device cpu",
+  "code_commit": "5c69d51283eceae8dbfe2394ca65ac5ba44840ae",
+  "environment": {
+    "python": "3.11.9",
+    "torch": "2.11.0",
+    "numpy": "2.4.2",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "device": "cpu",
+    "torch_threads": 4
+  },
+  "weights": {
+    "model": "model1",
+    "checkpoint": "data/processed/checkpoints/model1_final.pth",
+    "checkpoint_sha256": "26a92f4bf4c2cfdab1ad2e252a80ec204cf4f853dc83a527f2f1a60d0fa02439",
+    "state_dict_sha256": "7d6e0d15a223a1e47375caa8bf1136691bc8efe644f2635fd74e70b3ba5801e1",
+    "checkpoint_fields": {
+      "epoch": 0,
+      "train_loss": null,
+      "val_accuracy": null
+    }
+  },
+  "data": {
+    "dataset": "CIFAR-10 test split (torchvision, train=False)",
+    "transform": "ToTensor + Normalize(mean=(0.4914,0.4822,0.4465), std=(0.2023,0.1994,0.2010))",
+    "shuffle": false,
+    "batch_size": 128,
+    "batches_used": 10,
+    "samples_used": 1280,
+    "data_sha256": "0d761a6d2b9dc62f157938d1595b91885d4ab77cd5f45b049502fcbc7acc9747"
+  },
+  "grid": {
+    "radius": 0.1,
+    "steps": 11,
+    "points": 121,
+    "direction_seed": 42,
+    "directions": "random, filter-wise normalized, Gram-Schmidt orthogonalized",
+    "fd_step_eps_hessian": 0.01
+  },
+  "cache": {
+    "file": "surface_model1_r0.1_0908e413fa0f7ba9.npz",
+    "key": "0908e413fa0f7ba9ed98220a2e64d8da23e50689e74bf3a116a0bd53dbf86e61"
+  },
+  "checkpoint_quality": {
+    "full_test_set": {
+      "samples": 10000,
+      "loss": 2.3065177742004392,
+      "accuracy": 0.0968
+    },
+    "samples_used": {
+      "samples": 1280,
+      "loss": 2.306193804740906,
+      "accuracy": 0.10390625
+    }
+  },
+  "surface": {
+    "f_center": 2.306193804740906,
+    "f_min": 2.3058515787124634,
+    "f_max": 2.306708025932312,
+    "center_minus_eval_loss": 0.0
+  },
+  "metrics_2d": {
+    "q1_full_quadratic": {
+      "RMSE": 3.677648749165716e-05,
+      "L_inf": 9.791323307650757e-05,
+      "RelRMSE": 0.04294075179339669
+    },
+    "q2_diagonal_quadratic": {
+      "RMSE": 4.202579079666084e-05,
+      "L_inf": 0.00011893507305105189,
+      "RelRMSE": 0.04906991326809039
+    },
+    "q3_hessian_fd": {
+      "RMSE": 4.374132474577679e-05,
+      "L_inf": 0.00014321988664223184,
+      "RelRMSE": 0.05107299519696805
+    }
+  },
+  "metrics_1d": [
+    {
+      "radius": 0.1,
+      "model_name": "model1",
+      "axis": "alpha_axis",
+      "approx_type": "full_quadratic",
+      "RMSE": 1.1795307730905185e-05,
+      "L_inf": 2.4773734015770543e-05,
+      "RelRMSE": 0.08381010739803525
+    },
+    {
+      "radius": 0.1,
+      "model_name": "model1",
+      "axis": "alpha_axis",
+      "approx_type": "diagonal_quadratic",
+      "RMSE": 1.1704442706712127e-05,
+      "L_inf": 2.340890007701546e-05,
+      "RelRMSE": 0.08316447715166261
+    },
+    {
+      "radius": 0.1,
+      "model_name": "model1",
+      "axis": "alpha_axis",
+      "approx_type": "hessian_quadratic",
+      "RMSE": 6.314477122408979e-06,
+      "L_inf": 1.5529801092650786e-05,
+      "RelRMSE": 0.04486674005163241
+    },
+    {
+      "radius": 0.1,
+      "model_name": "model1",
+      "axis": "beta_axis",
+      "approx_type": "full_quadratic",
+      "RMSE": 3.3532790130559915e-05,
+      "L_inf": 7.653894938020045e-05,
+      "RelRMSE": 0.05886031210536429
+    },
+    {
+      "radius": 0.1,
+      "model_name": "model1",
+      "axis": "beta_axis",
+      "approx_type": "diagonal_quadratic",
+      "RMSE": 3.1861667490169276e-05,
+      "L_inf": 7.331590146231193e-05,
+      "RelRMSE": 0.055926980289050826
+    },
+    {
+      "radius": 0.1,
+      "model_name": "model1",
+      "axis": "beta_axis",
+      "approx_type": "hessian_quadratic",
+      "RMSE": 4.072685165275697e-05,
+      "L_inf": 0.00010582541532366818,
+      "RelRMSE": 0.07148809240199422
+    }
+  ],
+  "fit_params": {
+    "q1": {
+      "c": 2.3061940587711267,
+      "u": 0.00020829705167451127,
+      "v": -0.003005320375615635,
+      "a": 0.028885697174168168,
+      "b": -0.00431501478794065,
+      "d": 0.0006456095836794142
+    },
+    "q2": {
+      "c": 2.306194058771127,
+      "u": 0.00020829705167450607,
+      "v": -0.0030053203756156407,
+      "a": 0.02861273038634828,
+      "b": 0.0,
+      "d": 1e-06
+    },
+    "q3": {
+      "L0": 2.306193804740906,
+      "g1": 0.00011819330393336713,
+      "g2": -0.003325753379613161,
+      "H11": 0.02888979158854115,
+      "H12": -0.0020399494920280517,
+      "H22": 0.00014504873659291928,
+      "eps": 0.01
+    }
+  },
+  "wall_time_s": {
+    "accuracy_eval": 28.02,
+    "surface": 373.6,
+    "fits": 28.17,
+    "total": 429.88
+  }
+}
