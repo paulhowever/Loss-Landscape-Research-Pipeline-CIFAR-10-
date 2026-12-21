@@ -56,8 +56,8 @@ from surface import (  # noqa: E402
     _filterwise_normalize_direction,
     _random_direction_like_state,
     _set_seeds,
-    compute_surface,
     get_val_loader,
+    load_or_compute_surface,
 )
 
 # Имена 13 PNG, которые мы ожидаем увидеть в figures/.
@@ -133,14 +133,12 @@ def _ensure_surface(
     steps: int,
     max_batches: int,
 ):
-    npz = os.path.join(config.RESULTS_DIR, f"surface_model1_r{radius}.npz")
-    if not os.path.isfile(npz):
-        compute_surface(
-            model, loader, device,
-            radius=radius, steps=steps, seed=config.SEED,
-            model_name="model1", cfg=config, max_batches=max_batches,
-        )
-    return np.load(npz)
+    data, _ = load_or_compute_surface(
+        model, loader, device,
+        radius=radius, steps=steps, seed=config.SEED,
+        model_name="model1", cfg=config, max_batches=max_batches,
+    )
+    return data
 
 
 # ---------- 1, 2: датасет ----------

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -10,8 +12,10 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, TensorDataset
 from tqdm import tqdm
+
+CACHE_SCHEMA = 1
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -165,6 +169,86 @@ def _flatten_state_dict(d: dict[str, torch.Tensor], names: list[str]) -> torch.T
     return torch.cat([d[n].reshape(-1) for n in names])
 
 
+def _hash_tensor(h, t: torch.Tensor) -> None:
+    arr = t.detach().cpu().contiguous().numpy()
+    h.update(f"{arr.dtype}{arr.shape}".encode())
+    h.update(arr.tobytes())
+
+
+def weights_sha256(model: nn.Module) -> str:
+    """SHA-256 полного state_dict (параметры и буферы BN)."""
+    h = hashlib.sha256()
+    for name, t in sorted(model.state_dict().items()):
+        h.update(name.encode())
+        _hash_tensor(h, t)
+    return h.hexdigest()
+
+
+def data_fingerprint(loader: DataLoader, max_batches: int) -> dict:
+    """
+    Отпечаток данных, по которым считается loss: тип набора, его размер,
+    число реально использованных батчей и примеров и SHA-256 этих батчей.
+    """
+    dataset = loader.dataset
+    h = hashlib.sha256()
+    batches = 0
+    samples = 0
+    for i, (images, targets) in enumerate(loader):
+        if i >= max_batches:
+            break
+        _hash_tensor(h, images)
+        _hash_tensor(h, targets)
+        batches += 1
+        samples += int(targets.numel())
+    return {
+        "run_mode": "synthetic" if isinstance(dataset, TensorDataset) else "real",
+        "dataset": type(dataset).__name__,
+        "dataset_len": len(dataset),
+        "batch_size": loader.batch_size,
+        "batches_used": batches,
+        "samples_used": samples,
+        "data_sha256": h.hexdigest(),
+    }
+
+
+def surface_cache_meta(
+    model: nn.Module,
+    loader: DataLoader,
+    radius: float,
+    steps: int,
+    seed: int,
+    model_name: str,
+    max_batches: int,
+) -> dict:
+    """Всё, от чего зависит f(α,β): данные, веса, сетка, seed направлений."""
+    return {
+        "schema": CACHE_SCHEMA,
+        "model_name": model_name,
+        "radius": float(radius),
+        "steps": int(steps),
+        "seed": int(seed),
+        "max_batches": int(max_batches),
+        "weights_sha256": weights_sha256(model),
+        **data_fingerprint(loader, max_batches),
+    }
+
+
+def surface_cache_key(meta: dict) -> str:
+    blob = json.dumps(meta, sort_keys=True).encode()
+    return hashlib.sha256(blob).hexdigest()
+
+
+def surface_cache_path(cfg, model_name: str, radius: float, key: str) -> str:
+    return os.path.join(cfg.RESULTS_DIR, f"surface_{model_name}_r{radius}_{key[:16]}.npz")
+
+
+def _cache_matches(path: str, key: str) -> bool:
+    if not os.path.isfile(path):
+        return False
+    with np.load(path) as data:
+        return "cache_key" in data.files and str(data["cache_key"]) == key
+
+
 def make_random_filterwise_directions(
     model: nn.Module, seed: int
 ) -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor], list[str]]:
@@ -242,7 +326,9 @@ def compute_surface(
     Направления d1 и d2 ортогонализированы (Грам-Шмидт) и нормированы filter-wise,
     что гарантирует геометрически чистые оси плоскости сечения.
     """
-    _ensure_dirs()
+    os.makedirs(cfg.RESULTS_DIR, exist_ok=True)
+    meta = surface_cache_meta(model, loader, radius, steps, seed, model_name, max_batches)
+    key = surface_cache_key(meta)
     d1, d2, names = make_random_filterwise_directions(model, seed)
     param_state = {n: p.detach().cpu().clone() for n, p in model.named_parameters()}
     full_base_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -260,7 +346,7 @@ def compute_surface(
         desc="Loss surface",
     )
 
-    out_path = os.path.join(cfg.RESULTS_DIR, f"surface_{model_name}_r{radius}.npz")
+    out_path = surface_cache_path(cfg, model_name, radius, key)
     np.savez(
         out_path,
         alpha_grid=alpha_grid,
@@ -270,10 +356,40 @@ def compute_surface(
         d1_flat=d1_flat.numpy(),
         d2_flat=d2_flat.numpy(),
         seed=np.array(seed),
+        cache_key=np.array(key),
+        cache_meta=np.array(json.dumps(meta, sort_keys=True)),
     )
     restored_state = {k: v.to(device) for k, v in full_base_state.items()}
     model.load_state_dict(restored_state, strict=True)
     return f, alpha_grid, beta_grid
+
+
+def load_or_compute_surface(
+    model: nn.Module,
+    loader: DataLoader,
+    device: torch.device,
+    radius: float,
+    steps: int,
+    seed: int,
+    model_name: str,
+    cfg,
+    max_batches: int = 10,
+) -> tuple[dict[str, np.ndarray], str]:
+    """
+    Вернуть поверхность из кэша только если совпадает ключ (данные, веса, сетка,
+    seed, число батчей); иначе пересчитать. Файлы без ключа не используются.
+    """
+    meta = surface_cache_meta(model, loader, radius, steps, seed, model_name, max_batches)
+    key = surface_cache_key(meta)
+    path = surface_cache_path(cfg, model_name, radius, key)
+    if not _cache_matches(path, key):
+        compute_surface(
+            model, loader, device,
+            radius=radius, steps=steps, seed=seed,
+            model_name=model_name, cfg=cfg, max_batches=max_batches,
+        )
+    with np.load(path) as data:
+        return {k: data[k] for k in data.files}, path
 
 
 def compute_surface_along_directions(
@@ -293,7 +409,7 @@ def compute_surface_along_directions(
     Аналогично compute_surface, но направления d1, d2 задаются извне (например,
     собственные векторы 2×2-проекции Гессиана внутри уже выбранной плоскости).
     Имя выходного .npz задаётся параметром out_filename, чтобы не перезаписывать
-    основной кэш surface_{model}_r{r}.npz.
+    основной кэш surface_{model}_r{r}_{key}.npz.
     """
     _ensure_dirs()
     names = [n for n, _ in model.named_parameters()]

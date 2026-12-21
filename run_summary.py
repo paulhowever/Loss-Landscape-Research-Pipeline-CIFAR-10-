@@ -60,10 +60,12 @@ from quadratic_fit import (  # noqa: E402
     fit_hessian_quadratic,
 )
 from surface import (  # noqa: E402
-    compute_surface,
     compute_surface_along_directions,
     get_val_loader,
+    load_or_compute_surface,
     make_random_filterwise_directions,
+    surface_cache_key,
+    surface_cache_meta,
 )
 from train import train_model  # noqa: E402
 
@@ -114,14 +116,12 @@ def _ensure_surface(
     steps: int,
     max_batches: int,
 ):
-    npz = os.path.join(config.RESULTS_DIR, f"surface_{model_name}_r{radius}.npz")
-    if not os.path.isfile(npz):
-        compute_surface(
-            model, loader, device,
-            radius=radius, steps=steps, seed=config.SEED,
-            model_name=model_name, cfg=config, max_batches=max_batches,
-        )
-    return np.load(npz)
+    data, _ = load_or_compute_surface(
+        model, loader, device,
+        radius=radius, steps=steps, seed=config.SEED,
+        model_name=model_name, cfg=config, max_batches=max_batches,
+    )
+    return data
 
 
 def summary_rows_for_model(
@@ -191,7 +191,10 @@ def build_centered_surface_for_model1(
     d1, d2, names = make_random_filterwise_directions(model, seed=config.SEED)
     e1, e2 = rotate_directions_to_eigenbasis(d1, d2, names, H)
 
-    out_filename = f"surface_centered_{model_name}_r{radius}.npz"
+    key = surface_cache_key(surface_cache_meta(
+        model, loader, radius, config.GRID_STEPS, config.SEED, model_name, max_batches,
+    ))
+    out_filename = f"surface_centered_{model_name}_r{radius}_{key[:16]}.npz"
     cache = os.path.join(config.RESULTS_DIR, out_filename)
     if os.path.isfile(cache):
         cached = np.load(cache)
@@ -225,14 +228,11 @@ def build_large_scale_for_model1(
     """Большой масштаб r=LARGE_RADIUS, сетка LARGE_GRID_STEPS²."""
     model_name = "model1"
     radius = float(config.LARGE_RADIUS)
-    npz = os.path.join(config.RESULTS_DIR, f"surface_{model_name}_r{radius}.npz")
-    if not os.path.isfile(npz):
-        compute_surface(
-            model, loader, device,
-            radius=radius, steps=config.LARGE_GRID_STEPS, seed=config.SEED,
-            model_name=model_name, cfg=config, max_batches=max_batches,
-        )
-    data = np.load(npz)
+    data, _ = load_or_compute_surface(
+        model, loader, device,
+        radius=radius, steps=config.LARGE_GRID_STEPS, seed=config.SEED,
+        model_name=model_name, cfg=config, max_batches=max_batches,
+    )
     alpha = data["alpha_grid"]
     beta = data["beta_grid"]
     f = data["f"]

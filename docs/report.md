@@ -29,7 +29,7 @@
 
 - Пайплайн:
   1. обучение/загрузка чекпоинта (`src/train.py`);
-  2. расчёт `surface_{model}_r{radius}.npz` (`src/surface.py`);
+  2. расчёт `surface_{model}_r{radius}_{key16}.npz` с ключом кэша по данным, весам и сетке (`src/surface.py`);
   3. аппроксимации (`src/quadratic_fit.py`);
   4. метрики 2D и 1D (`src/metrics.py`);
   5. графики (`src/plotting.py`).

@@ -24,7 +24,7 @@ from quadratic_fit import (  # noqa: E402
     fit_full_quadratic,
     fit_hessian_quadratic,
 )
-from surface import compute_surface  # noqa: E402
+from surface import load_or_compute_surface  # noqa: E402
 
 
 def compute_metrics(f_true: np.ndarray, f_approx: np.ndarray) -> dict[str, float]:
@@ -124,25 +124,22 @@ def metrics_vs_radius(
     max_batches: int = 10,
 ) -> pd.DataFrame:
     """
-    Для каждого радиуса: загрузить surface из .npz или пересчитать, три аппроксимации, метрики.
+    Для каждого радиуса: взять surface из кэша с совпадающим ключом или пересчитать, три аппроксимации, метрики.
     """
     os.makedirs(cfg.RESULTS_DIR, exist_ok=True)
     rows: list[dict] = []
     for r in cfg.RADIUS_LIST:
-        npz_path = os.path.join(cfg.RESULTS_DIR, f"surface_{model_name}_r{r}.npz")
-        if not os.path.isfile(npz_path):
-            compute_surface(
-                model,
-                loader,
-                device,
-                radius=float(r),
-                steps=cfg.GRID_STEPS,
-                seed=cfg.SEED,
-                model_name=model_name,
-                cfg=cfg,
-                max_batches=max_batches,
-            )
-        data = np.load(npz_path)
+        data, _ = load_or_compute_surface(
+            model,
+            loader,
+            device,
+            radius=float(r),
+            steps=cfg.GRID_STEPS,
+            seed=cfg.SEED,
+            model_name=model_name,
+            cfg=cfg,
+            max_batches=max_batches,
+        )
         alpha = data["alpha_grid"]
         beta = data["beta_grid"]
         f_true = data["f"]
@@ -201,20 +198,17 @@ def metrics_1d_vs_radius(
     os.makedirs(cfg.RESULTS_DIR, exist_ok=True)
     rows: list[dict] = []
     for r in cfg.RADIUS_LIST:
-        npz_path = os.path.join(cfg.RESULTS_DIR, f"surface_{model_name}_r{r}.npz")
-        if not os.path.isfile(npz_path):
-            compute_surface(
-                model,
-                loader,
-                device,
-                radius=float(r),
-                steps=cfg.GRID_STEPS,
-                seed=cfg.SEED,
-                model_name=model_name,
-                cfg=cfg,
-                max_batches=max_batches,
-            )
-        data = np.load(npz_path)
+        data, _ = load_or_compute_surface(
+            model,
+            loader,
+            device,
+            radius=float(r),
+            steps=cfg.GRID_STEPS,
+            seed=cfg.SEED,
+            model_name=model_name,
+            cfg=cfg,
+            max_batches=max_batches,
+        )
         alpha = data["alpha_grid"]
         beta = data["beta_grid"]
         f_true = data["f"]

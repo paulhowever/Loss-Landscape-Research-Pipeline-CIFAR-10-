@@ -205,10 +205,11 @@ python src/train.py --model model2
 7. Сохраняются **`theta_flat`, `d1_flat`, `d2_flat`** (NumPy после `.numpy()`), чтобы **тот же** план сечения использовался в `fit_hessian_quadratic` и при загрузке с диска без повторной генерации СВ.
 8. Сетка: `np.linspace(-radius, radius, steps)` по \(\alpha\) и \(\beta\); `np.meshgrid(..., indexing="ij")` → `alpha_grid[i,j]`, `beta_grid[i,j]` согласованы с `f[i,j]`.
 9. Цикл по **плоскому** индексу `0 .. steps*steps-1` с **tqdm**: для каждой пары \((i,j)\) загружается `state_dict` в модель, внутри цикла вызов `_eval_loss_batches` обёрнут в **`with torch.no_grad()`** (двойная защита).
-10. Сохранение **`{RESULTS_DIR}/surface_{model_name}_r{radius}.npz`** с полями:
+10. Сохранение **`{RESULTS_DIR}/surface_{model_name}_r{radius}_{key16}.npz`**, где `key16` — первые 16 символов SHA-256 от метаданных кэша (`surface_cache_meta`), с полями:
    - `alpha_grid`, `beta_grid`, `f`
    - `theta_flat`, `d1_flat`, `d2_flat`
    - `seed` (скаляр в массиве NumPy)
+   - `cache_key` и `cache_meta` (JSON: модель, радиус, сетка, seed, `max_batches`, SHA-256 весов, режим synthetic/real, число батчей и примеров, SHA-256 использованных батчей)
 11. **Восстановление весов модели** в `base_state` на `device` (чтобы после длительного сканирования сетки модель снова была в точке \(\theta\)).
 
 **Возврат:** `f`, `alpha_grid`, `beta_grid` (все `numpy.ndarray`).
@@ -296,8 +297,8 @@ q_3(\alpha,\beta) = L_0 + g_1\alpha + g_2\beta + \tfrac{1}{2}(H_{11}\alpha^2 + 2
 
 Для каждого **`r` из `cfg.RADIUS_LIST`**:
 
-1. Если нет файла **`surface_{model_name}_r{r}.npz`**, вызывается **`compute_surface`** с `seed=cfg.SEED`, `steps=cfg.GRID_STEPS`.
-2. Загрузка `npz`.
+1. **`load_or_compute_surface`** считает ключ кэша по текущим данным, весам и сетке; если файла с этим ключом нет, вызывается **`compute_surface`** с `seed=cfg.SEED`, `steps=cfg.GRID_STEPS`.
+2. Загрузка `npz` с совпадающим `cache_key`.
 3. Вычисляются **`f1`, `f2`, `f3`** через `fit_full_quadratic`, `fit_diagonal_quadratic`, `fit_hessian_quadratic` (для q3 передаются `theta_flat`, `d1_flat`, `d2_flat` из файла и **`eps=config.EPS_HESSIAN`**).
 4. Для каждой аппроксимации добавляется строка в таблицу с полями: **`radius`**, **`model_name`**, **`approx_type`**, **`RMSE`**, **`L_inf`**, **`RelRMSE`**.
 
@@ -409,7 +410,7 @@ MPLBACKEND=Agg python run_pipeline.py --model model1 --skip-train --synthetic-sm
 |----------|---------------------|
 | Промежуточные чекпоинты | `data/processed/checkpoints/{model}_epoch{10,20,30}.pth` |
 | Финальный чекпоинт | `data/processed/checkpoints/{model}_final.pth` |
-| Поверхность | `data/processed/results/surface_{model}_r{radius}.npz` |
+| Поверхность | `data/processed/results/surface_{model}_r{radius}_{key16}.npz` |
 | Метрики по радиусам | `data/processed/results/metrics_vs_radius_{model}.csv` |
 | 1D профили (default radius) | `data/processed/results/profile_1d_{model}_r{radius}.csv` |
 | 1D метрики (default radius) | `data/processed/results/metrics_1d_default_{model}.csv` |
@@ -422,7 +423,7 @@ MPLBACKEND=Agg python run_pipeline.py --model model1 --skip-train --synthetic-sm
 ## 16. Сложность и практические замечания
 
 - **Размер сетки:** при `GRID_STEPS=51` выполняется **2601** оценка loss; каждая оценка — до **10** полных проходов по батчам val. Полный прогон по всем радиусам из `RADIUS_LIST` умножает стоимость ещё на число отсутствующих `.npz` файлов.
-- **Кеширование:** повторный запуск не пересчитывает существующие `surface_*.npz` и может опираться на уже сохранённые данные в `metrics_vs_radius`.
+- **Кеширование:** повторный запуск не пересчитывает поверхность, только если совпадает ключ кэша (данные, веса, сетка, seed, число батчей). Файлы без ключа не читаются.
 - **Согласованность q3:** сохранение **`d1_flat`, `d2_flat`, `theta_flat`** в `.npz` критично: иначе при перезапуске нельзя было бы гарантировать те же направления и ту же плоскость в параметрах.
 - **Восстановление \(\theta\)` после `compute_surface`** и в конце **`fit_hessian_quadratic`** снижает риск ошибочного использования «сдвинутой» модели в последующих шагах пайплайна.
 - **Smoke без внешних зависимостей:** флаг `--synthetic-smoke` позволяет прогонять end-to-end pipeline без скачивания CIFAR-10 (полезно при проблемах с сетью, прокси или SSL).

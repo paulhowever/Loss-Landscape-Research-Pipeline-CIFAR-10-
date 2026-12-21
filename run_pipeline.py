@@ -43,7 +43,7 @@ from quadratic_fit import (  # noqa: E402
     fit_full_quadratic,
     fit_hessian_quadratic,
 )
-from surface import compute_surface, get_val_loader  # noqa: E402
+from surface import get_val_loader, load_or_compute_surface  # noqa: E402
 from train import train_model  # noqa: E402
 
 
@@ -168,7 +168,7 @@ def main() -> None:
         _load_checkpoint(model, model_name, device)
         loader = get_val_loader()
 
-    compute_surface(
+    data, npz_path = load_or_compute_surface(
         model,
         loader,
         device,
@@ -179,12 +179,7 @@ def main() -> None:
         cfg=config,
         max_batches=args.max_batches,
     )
-
-    npz_path = os.path.join(
-        config.RESULTS_DIR,
-        f"surface_{model_name}_r{config.RADIUS_DEFAULT}.npz",
-    )
-    data = np.load(npz_path)
+    print(f"surface: {npz_path}")
     alpha = data["alpha_grid"]
     beta = data["beta_grid"]
     f_true = data["f"]
