@@ -146,22 +146,15 @@ def fit_hessian_quadratic(
         p.requires_grad_(True)
     model.eval()
     model.zero_grad(set_to_none=True)
-    images_all, targets_all = [], []
+    criterion = nn.CrossEntropyLoss(reduction="sum")
+    n_sum = 0
+    # backward по одному батчу: градиенты складываются, а граф всей выборки в памяти не живёт.
     for i, (im, tg) in enumerate(loader):
         if i >= max_batches:
             break
-        images_all.append(im.to(device))
-        targets_all.append(tg.to(device))
-    criterion = nn.CrossEntropyLoss()
-    loss_sum = 0.0
-    n_sum = 0
-    for im, tg in zip(images_all, targets_all):
-        logits = model(im)
-        loss_sum += criterion(logits, tg) * tg.numel()
+        criterion(model(im.to(device)), tg.to(device)).backward()
         n_sum += tg.numel()
-    loss_mean = loss_sum / max(n_sum, 1)
-    loss_mean.backward()
-    grads = torch.cat([p.grad.reshape(-1) for p in model.parameters()])
+    grads = torch.cat([p.grad.reshape(-1) for p in model.parameters()]) / max(n_sum, 1)
     for p in model.parameters():
         p.requires_grad_(False)
     model.zero_grad(set_to_none=True)
