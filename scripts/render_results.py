@@ -61,7 +61,7 @@ def accuracy_table(run: dict, _: dict) -> str:
 
 def errors_table(_: dict, surf: dict) -> str:
     rows = [
-        [f"`{s['model']}`", radius(s["radius"]), num(s["span_mean"], 4),
+        [f"`{s['model']}`", radius(s["radius"]), num(s["span_mean"], 3 if s["span_mean"] < 100 else 0),
          *(pct(s[q]["RelRMSE"]["mean"]) for q in Q_LABELS)]
         for s in surf["summary"]
     ]
@@ -83,6 +83,73 @@ def r2_table(_: dict, surf: dict) -> str:
         for s in surf["summary"]
     ]
     return table(["Сеть", "r", "q1", "q2", "q3"], rows, "lrrrr")
+
+
+def center_table(_: dict, surf: dict) -> str:
+    rows = []
+    for s in surf["summary"]:
+        group = [r for r in surf["surfaces"]
+                 if (r["model"], r["radius"]) == (s["model"], s["radius"])]
+        fitted = [r["fit_params"]["q1"]["c"] for r in group]
+        rows.append([
+            f"`{s['model']}`", radius(s["radius"]), num(group[0]["f_center"], 3),
+            num(sum(fitted) / len(fitted), 3), f"{num(min(fitted), 3)} … {num(max(fitted), 3)}",
+        ])
+    return table(
+        ["Сеть", "r", "Потеря в центре", "По q1, среднее", "По q1, от и до"], rows, "lrrrr"
+    )
+
+
+def answer(_: dict, surf: dict) -> str:
+    """Ответ на вопрос исследования: формулировки постоянны, числа берутся из JSON."""
+
+    def values(q: str, metric: str, *radii: float, stat: str = "mean") -> list[float]:
+        return [s[q][metric][stat] for s in surf["summary"] if s["radius"] in radii]
+
+    def span(items: list[float], show) -> str:
+        low, high = show(min(items)), show(max(items))
+        return f"{low.removesuffix(' %')}–{high}"
+
+    def r2(value: float) -> str:
+        return num(value, 2)
+
+    def by_model(q: str, r: float) -> dict[str, float]:
+        return {s["model"]: s[q]["RelRMSE"]["mean"] for s in surf["summary"] if s["radius"] == r}
+
+    fitted = [r["fit_params"]["q1"]["c"] for r in surf["surfaces"]
+              if r["model"] == "model1" and r["radius"] == 0.3]
+    center = surf["loss_on_used_samples"]["model1"]["loss"]
+    top = max(r["f_max"] for r in surf["surfaces"] if r["radius"] == 1.0)
+    errors = [by_model("q1", r) for r in surf["grid"]["radii"]]
+    ratios = [e["model2"] / e["model1"] for e in errors]
+    return "\n".join([
+        "Хорошо — только вблизи весов. Ошибка ниже — RMSE в процентах от размаха потери, "
+        "R² — доля описанного разброса.",
+        "",
+        f"- **`q1` при r ≤ 0,1 точна:** ошибка {span(values('q1', 'RelRMSE', 0.05, 0.1), pct)}, "
+        f"R² не ниже {r2(min(values('q1', 'R2', 0.05, 0.1, stat='min')))}.",
+        f"- **При r от 0,2 до 0,5 `q1` описывает поверхность в целом, но не центр:** ошибка "
+        f"{span(values('q1', 'RelRMSE', 0.2, 0.3, 0.5), pct)}. Потеря растёт быстрее квадрата, и "
+        f"подгонка жертвует серединой: у `model1` при r = 0,3 она даёт в центре "
+        f"{num(sum(fitted) / len(fitted), 2)} вместо {num(center, 2)}, "
+        "хотя отрицательной потеря не бывает.",
+        f"- **При r = 1 квадратичная функция не подходит:** R² у `q1` "
+        f"{span(values('q1', 'R2', 1.0), r2)}. Ошибка "
+        f"{span(values('q1', 'RelRMSE', 1.0), pct)} выглядит небольшой только потому, что потеря "
+        f"в углах доходит до {round(top, -3) / 1000:.0f} тысяч.",
+        f"- **Без перекрёстного члена (`q2`) вблизи весов заметно хуже:** при r = 0,05 ошибка "
+        f"{span(values('q2', 'RelRMSE', 0.05), pct)} против "
+        f"{span(values('q1', 'RelRMSE', 0.05), pct)} у `q1`.",
+        f"- **`q3` по Гессиану в точке работает только у самых весов:** при r = 0,05 ошибка "
+        f"{span(values('q3', 'RelRMSE', 0.05), pct)}, при r = 0,1 уже "
+        f"{span(values('q3', 'RelRMSE', 0.1), pct)}, а начиная с r = 0,3 она хуже среднего "
+        "значения по сетке (R² меньше нуля).",
+        "",
+        f"Отношение ошибки `q1` у `model2` к ошибке у `model1` меняется с радиусом от "
+        f"{num(min(ratios), 2)} до {num(max(ratios), 2)}: ни одна сеть не описывается лучше на "
+        "всех радиусах. Каждая обучена один раз, поэтому о влиянии остаточных связей это не "
+        "говорит.",
+    ])
 
 
 def provenance_table(run: dict, surf: dict) -> str:
@@ -113,6 +180,8 @@ BLOCKS = {
     "errors": errors_table,
     "spread": spread_table,
     "r2": r2_table,
+    "center": center_table,
+    "answer": answer,
     "provenance": provenance_table,
 }
 MARKER = re.compile(r"(<!-- begin:(\w+) -->\n).*?(<!-- end:\2 -->)", re.DOTALL)
