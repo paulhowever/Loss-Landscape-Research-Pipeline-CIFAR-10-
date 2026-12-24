@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -97,10 +100,32 @@ def evaluate(model: nn.Module, loader: DataLoader, device: torch.device) -> floa
     return correct / max(total, 1)
 
 
-def train_model(model: nn.Module, model_name: str, cfg) -> None:
+def _git_commit() -> str:
+    try:
+        return subprocess.run(
+            ["git", "describe", "--always", "--abbrev=40", "--dirty", "--exclude=*"],
+            capture_output=True, text=True, check=True, cwd=ROOT,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def _save_progress(folder: str, model_name: str, state: dict, history: dict) -> None:
+    """Состояние для продолжения после обрыва и журнал эпох; пишутся после каждой эпохи."""
+    last_path = os.path.join(folder, f"{model_name}_last.pth")
+    torch.save(state, last_path + ".tmp")
+    os.replace(last_path + ".tmp", last_path)
+    with open(os.path.join(folder, f"{model_name}_history.json"), "w", encoding="utf-8") as fh:
+        json.dump(history, fh, indent=2)
+        fh.write("\n")
+
+
+def train_model(model: nn.Module, model_name: str, cfg, resume: bool = False) -> None:
     """
     Обучение: SGD(momentum, weight_decay), CosineAnnealingLR, чекпоинты каждые 10 эпох
-    и финальный CHECKPOINT_DIR/{model_name}_final.pth.
+    и финальный CHECKPOINT_DIR/{model_name}_final.pth — веса последней эпохи.
+    Точность на тесте только печатается: ни эпоха, ни веса по ней не выбираются.
+    resume=True продолжает с {model_name}_last.pth, если он есть.
     """
     device = torch.device(cfg.DEVICE)
     model = model.to(device)
@@ -114,7 +139,29 @@ def train_model(model: nn.Module, model_name: str, cfg) -> None:
     )
     scheduler = CosineAnnealingLR(optimizer, T_max=cfg.EPOCHS)
 
-    for epoch in range(1, cfg.EPOCHS + 1):
+    history = {
+        "device": str(device),
+        "torch": torch.__version__,
+        "code_commit": _git_commit(),
+        "resumed_after_epochs": [],
+        "epochs": [],
+    }
+    start_epoch = 1
+    last_path = os.path.join(cfg.CHECKPOINT_DIR, f"{model_name}_last.pth")
+    if resume and os.path.isfile(last_path):
+        last = torch.load(last_path, map_location="cpu", weights_only=False)
+        model.load_state_dict(last["state_dict"])
+        optimizer.load_state_dict(last["optimizer"])
+        scheduler.load_state_dict(last["scheduler"])
+        torch.set_rng_state(last["torch_rng"])
+        history = last["history"]
+        history["resumed_after_epochs"].append(last["epoch"])
+        start_epoch = last["epoch"] + 1
+        train_loss, val_acc = last["train_loss"], last["val_accuracy"]
+
+    for epoch in range(start_epoch, cfg.EPOCHS + 1):
+        started = time.perf_counter()
+        lr = scheduler.get_last_lr()[0]
         model.train()
         running_loss = 0.0
         n_batches = 0
@@ -133,7 +180,21 @@ def train_model(model: nn.Module, model_name: str, cfg) -> None:
         scheduler.step()
         train_loss = running_loss / max(n_batches, 1)
         val_acc = evaluate(model, val_loader, device)
-        print(f"Epoch {epoch}: train_loss={train_loss:.4f}, val_acc={val_acc:.4f}")
+        seconds = time.perf_counter() - started
+        print(
+            f"Epoch {epoch}: train_loss={train_loss:.4f}, val_acc={val_acc:.4f}, "
+            f"{seconds:.0f} s",
+            flush=True,
+        )
+        history["epochs"].append(
+            {
+                "epoch": epoch,
+                "lr": lr,
+                "train_loss": train_loss,
+                "val_accuracy": val_acc,
+                "seconds": round(seconds, 1),
+            }
+        )
 
         state = {
             "state_dict": model.state_dict(),
@@ -144,6 +205,18 @@ def train_model(model: nn.Module, model_name: str, cfg) -> None:
         if epoch % 10 == 0 or epoch == cfg.EPOCHS:
             path = os.path.join(cfg.CHECKPOINT_DIR, f"{model_name}_epoch{epoch}.pth")
             torch.save(state, path)
+        _save_progress(
+            cfg.CHECKPOINT_DIR,
+            model_name,
+            {
+                **state,
+                "optimizer": optimizer.state_dict(),
+                "scheduler": scheduler.state_dict(),
+                "torch_rng": torch.get_rng_state(),
+                "history": history,
+            },
+            history,
+        )
 
     final_path = os.path.join(cfg.CHECKPOINT_DIR, f"{model_name}_final.pth")
     torch.save(
@@ -163,9 +236,12 @@ def main() -> None:
     _ensure_dirs()
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=str, required=True, choices=["model1", "model2"])
+    parser.add_argument(
+        "--resume", action="store_true", help="Продолжить после обрыва с последней эпохи."
+    )
     args = parser.parse_args()
     model = build_model(args.model)
-    train_model(model, args.model, config)
+    train_model(model, args.model, config, resume=args.resume)
 
 
 if __name__ == "__main__":
