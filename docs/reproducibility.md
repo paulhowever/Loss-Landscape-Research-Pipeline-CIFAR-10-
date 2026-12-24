@@ -64,6 +64,18 @@ python3 run_pipeline.py --model model1 --skip-train --grid-steps 21 --max-batche
 python3 run_pipeline.py --model model1 --skip-train
 ```
 
+### 4.4 Обучение и числа отчёта
+
+```bash
+python src/train.py --model model1      # 30 эпох; после обрыва добавить --resume
+python src/train.py --model model2
+python scripts/trained_run.py accuracy  # docs/trained_run.json
+python scripts/trained_run.py surfaces  # docs/trained_surfaces.json
+python scripts/render_results.py        # таблицы страниц и рисунок
+```
+
+`--resume` восстанавливает веса, оптимизатор, планировщик и генератор случайных чисел PyTorch на CPU, от которого зависят порядок картинок и аугментации ([тест](../tests/test_training.py) сверяет веса с непрерванным обучением на CPU). Генератор NumPy и состояние видеокарты не сохраняются; в обучении они не используются. На GPU повтор до бита не гарантирован.
+
 ## 5. Expected Artifacts (local)
 
 В `data/processed/results/`:
@@ -74,7 +86,8 @@ python3 run_pipeline.py --model model1 --skip-train
 - `figures/*.png`
 
 В `data/processed/checkpoints/`:
-- `model*_final.pth`
+- `model*_final.pth`, `model*_epoch{10,20,30}.pth`
+- `model*_last.pth`, `model*_history.json`
 
 ## 6. Artifact Publishing Policy
 
@@ -83,7 +96,7 @@ python3 run_pipeline.py --model model1 --skip-train
 
 Для ревью и отчёта публикуются:
 - агрегированные таблицы и интерпретация (`docs/results_summary.md`),
-- контрольные хэши (SHA256) ключевых локальных файлов (при необходимости).
+- точность, потеря и SHA-256 чекпоинтов (`docs/trained_run.json`), ошибки приближений (`docs/trained_surfaces.json`).
 
 ## 7. Runtime Budget (ориентир)
 
