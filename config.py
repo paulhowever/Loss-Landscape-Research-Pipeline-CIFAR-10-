@@ -3,7 +3,18 @@
 import torch
 
 SEED = 42
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def pick_device() -> str:
+    """cuda, затем mps (Apple Silicon), иначе cpu."""
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+DEVICE = pick_device()
 DATA_DIR = "data/raw"
 CHECKPOINT_DIR = "data/processed/checkpoints"
 RESULTS_DIR = "data/processed/results"

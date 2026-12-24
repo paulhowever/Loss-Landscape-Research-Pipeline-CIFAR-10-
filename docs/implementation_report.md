@@ -45,7 +45,7 @@
 | Константа | Значение / смысл |
 |-----------|------------------|
 | `SEED` | `42` — базовый сид для NumPy и PyTorch в скриптах. |
-| `DEVICE` | `"cuda"` если `torch.cuda.is_available()` иначе `"cpu"` — **нигде в логике не хардкодится cuda строкой** вне этого места (скрипты берут `cfg.DEVICE` или `config.DEVICE`). |
+| `DEVICE` | Выбирает `pick_device()`: `"cuda"`, затем `"mps"` (Apple Silicon), иначе `"cpu"` — **нигде в логике не хардкодится cuda строкой** вне этого места (скрипты берут `cfg.DEVICE` или `config.DEVICE`). |
 | `DATA_DIR` | `"data/raw"` — корень для CIFAR-10. |
 | `CHECKPOINT_DIR` | `"data/processed/checkpoints"`. |
 | `RESULTS_DIR` | `"data/processed/results"`. |
@@ -65,7 +65,7 @@
 
 Файл: **`mo_project3/requirements.txt`**.
 
-Пакеты: `torch`, `torchvision`, `numpy`, `scipy`, `matplotlib`, `seaborn`, `tqdm`, `pandas` (с нижними границами версий).
+Пакеты: `torch`, `torchvision`, `numpy`, `scipy`, `matplotlib`, `seaborn`, `tqdm`, `pandas`, `pytest` (с нижними границами версий).
 
 В начале файла дан **комментарий**: для GPU обычно ставят PyTorch с официального индекса колёс (пример команды для CUDA 12.4). Это важно, потому что обычный `pip install torch` из PyPI часто даёт только CPU-сборку.
 
@@ -162,7 +162,8 @@
 **Имена файлов:**
 
 - Каждые **10** эпох и на **последней** эпохе: `{model_name}_epoch{N}.pth` (фактически при `epoch % 10 == 0` или `epoch == EPOCHS` внутри цикла; при `EPOCHS=30` это 10, 20, 30).
-- В конце дополнительно: **`{model_name}_final.pth`** с теми же ключами (финальное состояние).
+- В конце дополнительно: **`{model_name}_final.pth`** с теми же ключами — веса последней эпохи. По точности на тесте эпоха не выбирается.
+- После каждой эпохи: `{model_name}_last.pth` (веса, оптимизатор, планировщик, состояние генератора PyTorch на CPU) и `{model_name}_history.json` (потеря, точность, время эпохи). `--resume` продолжает обучение с последней сохранённой эпохи.
 
 Директории: `_ensure_dirs()` создаёт `DATA_DIR` и `CHECKPOINT_DIR`.
 
@@ -265,9 +266,9 @@ q_1(\alpha,\beta) = c + u\alpha + v\beta + \tfrac{1}{2}(a\alpha^2 + 2b\alpha\bet
 
 1. \(L_0 = L(\theta)\) при `no_grad`, модель в `eval`.
 2. Включение `requires_grad_(True)` у параметров; снова `model.eval()` (стабильность BN).
-3. Предзагрузка первых `max_batches` батчей в списки на `device`.
-4. Скалярный loss = **средний** CE по всем примерам в этих батчах: для каждого батча `mean_CE * batch_size` суммируется, делится на общее число объектов — согласовано с `CrossEntropyLoss(reduction='mean')` по полной подвыборке.
-5. **`backward()`** → конкатенация градиентов `grads`.
+3. Проход по первым `max_batches` батчам.
+4. Скалярный loss = **средний** CE по всем примерам в этих батчах: сумма CE каждого батча, делённая на общее число объектов, — то же, что `CrossEntropyLoss(reduction='mean')` по всей подвыборке.
+5. **`backward()`** по одному батчу, градиенты складываются и делятся на число примеров → конкатенация `grads`. Граф всей подвыборки в памяти не хранится.
 6. **`g1 = <grads, d1>`**, **`g2 = <grads, d2>`** (поэлементно, сумма произведений).
 7. Конечные разности при **`eps=config.EPS_HESSIAN`** (по умолчанию `0.01`, задаётся в `config.py`):
    - \(H_{11} \approx (L(\theta+\varepsilon d_1) - 2L_0 + L(\theta-\varepsilon d_1))/\varepsilon^2\)

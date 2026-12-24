@@ -8,6 +8,10 @@
 ## [Unreleased]
 
 ### Added
+- Обучение на Apple GPU (`mps`), сохранение после каждой эпохи и `--resume` в `src/train.py`.
+- `scripts/trained_run.py`, `scripts/render_results.py`: измерения обученных сетей и таблицы страниц из JSON.
+- `docs/trained_run.json`, `docs/trained_surfaces.json`: точность, хеши весов и ошибки приближений.
+- CI запускает `tests/`.
 - Полностью переоформленный research-README с научной постановкой, методологией и результатами.
 - `docs/reproducibility.md` с протоколом воспроизводимости.
 - `docs/results_summary.md` со сводкой результатов и TODO по недостающим экспериментам.
@@ -31,6 +35,8 @@
 - `.gitignore`: явные правила для `checkpoints/`, `results/`, датасета CIFAR-10.
 
 ### Removed
+- Копия статьи Li et al. из корня: вместо неё ссылка в `docs/task_sources.md`.
+- Прежний отчёт в PDF перенесён в `docs/archive/`, текст задания — в `docs/`.
 - `src/hessian_2d.py` (заглушки, не использовались в пайплайне).
 - `docs/repo_audit.md` (внутренний рабочий документ).
 
