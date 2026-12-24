@@ -162,7 +162,7 @@ def draw(surf: dict) -> None:
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper right", ncols=3, frameon=False, labelcolor=ink,
                fontsize=9)
-    fig.suptitle("Ошибка трёх приближений растёт с радиусом", x=0.01, ha="left",
+    fig.suptitle("Ошибка q1, q2 и q3 в зависимости от радиуса", x=0.01, ha="left",
                  color=ink, fontsize=12)
     fig.tight_layout()
     FIGURE.parent.mkdir(parents=True, exist_ok=True)
