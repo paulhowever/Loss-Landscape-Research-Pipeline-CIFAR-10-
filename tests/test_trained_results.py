@@ -80,6 +80,10 @@ def test_wording_of_the_answer_holds():
     q1 = {(s["model"], s["radius"]): s["q1"]["RelRMSE"]["mean"] for s in surfaces["summary"]}
     ratios = [q1["model2", r] / q1["model1", r] for r in surfaces["grid"]["radii"]]
     assert min(ratios) < 1 < max(ratios)
+    for row in rows:
+        q1, q2 = row["fit_params"]["q1"], row["fit_params"]["q2"]
+        assert q1["a"] > 1e-3 and q1["a"] * q1["d"] - q1["b"] ** 2 > 1e-3
+        assert min(q2["a"], q2["d"]) > 1e-3
 
 
 def test_page_tables_match_the_json():
