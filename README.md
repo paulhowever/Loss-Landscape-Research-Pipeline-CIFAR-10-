@@ -2,7 +2,7 @@
 
 **Насколько точно квадратичная функция описывает окрестность весов нейросети?** В проекте строятся одномерные профили и двумерные сечения функции потерь. Для каждой плоскости сравниваются полная и диагональная регрессии, а также приближение через конечные разности.
 
-[Протокол](docs/reproducibility.md) · [Результаты](docs/results_summary.md) · [Реализация](src/quadratic_fit.py) · [Запуск](#9-how-to-run)
+[Протокол](docs/reproducibility.md) · [Результаты](docs/results_summary.md) · [Реализация](src/quadratic_fit.py) · [Запуск](#8-how-to-run)
 
 | Вариант | Что проверяем |
 |---|---|
@@ -84,16 +84,6 @@ f(\alpha, \beta) = L\left(\theta + \alpha d_1 + \beta d_2\right),
 - `model1`: residual ResNet-like (с shortcut-связями).
 - `model2`: plain-вариант той же структуры (без residual-суммирования).
 
-### Pipeline
-1. Обучение на CIFAR-10 (`src/train.py`) или загрузка чекпоинта.
-2. Расчёт 2D-surface (`src/surface.py`).
-3. Квадратичные аппроксимации (`src/quadratic_fit.py`):
-   - `q1`: full quadratic + PD-проекция,
-   - `q2`: diagonal quadratic,
-   - `q3`: Hessian-based FD approximation.
-4. Метрики и sweep по радиусам (`src/metrics.py`).
-5. Визуализации (`src/plotting.py`).
-
 ### Важное свойство воспроизводимости
 При фиксированном `SEED` направления `d1`, `d2` воспроизводимы. Для разных радиусов в одном запуске используется одна и та же плоскость сравнения.
 
@@ -111,57 +101,13 @@ f(\alpha, \beta) = L\left(\theta + \alpha d_1 + \beta d_2\right),
 - 1D-срезы из той же плоскости,
 - sweep по радиусу `RADIUS_LIST = [0.05, 0.1, 0.2, 0.3, 0.5, 1.0]`.
 
-Быстрый режим для оперативного обновления отчётных таблиц:
-- `--grid-steps 21 --max-batches 1`.
-
 ## 6. Откуда берутся числа
 
 Точность и хеши весов лежат в [trained_run.json](docs/trained_run.json), ошибки приближений — в [trained_surfaces.json](docs/trained_surfaces.json). Таблицы на этой странице, в [результатах](docs/results_summary.md) и в [отчёте](docs/report.md) собирает `python scripts/render_results.py`, а [тест](tests/test_trained_results.py) сверяет их с файлами.
 
 Имя сохранённой поверхности содержит ключ: хэш данных, по которым считается loss (режим synthetic/real, число батчей и примеров), SHA-256 весов, радиус, размер сетки и seed направлений. Поверхность берётся из кэша только при полном совпадении ключа, файлы старого формата без ключа не читаются. Это проверяет [тест](tests/test_surface_cache.py).
 
-## 7. Project Structure
-
-```text
-Loss-Landscape-Research-Pipeline-CIFAR-10-/
-├── Makefile
-├── README.md
-├── config.py
-├── requirements.txt
-├── run_pipeline.py
-├── scripts/
-│   ├── control_run.py
-│   ├── trained_run.py
-│   └── render_results.py
-├── tests/
-├── src/
-│   ├── model.py
-│   ├── train.py
-│   ├── surface.py
-│   ├── quadratic_fit.py
-│   ├── metrics.py
-│   └── plotting.py
-├── notebooks/
-│   └── main_analysis.ipynb
-├── data/
-│   ├── raw/
-│   └── processed/
-└── docs/
-    ├── CHANGELOG.md
-    ├── CONTRIBUTING.md
-    ├── abstract.md
-    ├── reproducibility.md
-    ├── results_summary.md
-    ├── trained_run.json
-    ├── trained_surfaces.json
-    ├── archive/
-    ├── implementation_report.md
-    ├── report.md
-    ├── final_gate.md
-    └── roadmap.md
-```
-
-## 8. Installation
+## 7. Installation
 
 ```bash
 python3 -m venv .venv
@@ -170,7 +116,7 @@ python3 -m pip install -U pip
 python3 -m pip install -r requirements.txt
 ```
 
-## 9. How to Run
+## 8. How to Run
 
 ### Full run (train + analysis)
 ```bash
@@ -188,25 +134,12 @@ python3 run_pipeline.py --model model1 --skip-train
 python3 run_pipeline.py --model model1 --skip-train --device cpu
 ```
 
-### Fast run (for quick research iteration)
-```bash
-python3 run_pipeline.py --model model1 --skip-train --grid-steps 21 --max-batches 1
-```
-
 ### Smoke run without CIFAR-10
 ```bash
-MPLBACKEND=Agg python3 run_pipeline.py \
-  --model model1 \
-  --skip-train \
-  --synthetic-smoke \
-  --synthetic-samples 128 \
-  --grid-steps 5 \
-  --radius-default 0.1 \
-  --radius-list 0.1 \
-  --max-batches 1
+make smoke
 ```
 
-## 10. Reproducibility
+## 9. Reproducibility
 
 Кратко:
 - фиксирован `SEED=42`;
@@ -215,7 +148,7 @@ MPLBACKEND=Agg python3 run_pipeline.py \
 
 Подробный protocol: `docs/reproducibility.md`.
 
-## 11. Повторить результаты
+## 10. Повторить результаты
 
 ```bash
 python src/train.py --model model1
@@ -227,34 +160,20 @@ python scripts/render_results.py
 
 CIFAR-10 скачается в `data/raw/`. Веса в репозитории не хранятся, их SHA-256 записан в [trained_run.json](docs/trained_run.json).
 
-## 12. Limitations
+## 11. Limitations
 
 - Расчёт surface дорогой по времени (особенно при `51x51` и `max_batches=10`).
 - Значения зависят от платформы (CPU/GPU, версии BLAS/CUDA), хотя качественные тренды сохраняются.
 - В текущей политике репозитория heavy-артефакты (`.npz`, `.pth`, large PNG sets) не коммитятся.
 
-## 13. Future Work
+## 12. Future Work
 
 - Sweep по `eps` для `q3` и анализ устойчивости.
 - Повторить обучение с несколькими `seed`: сейчас каждая архитектура обучена один раз.
 - Сравнение `train-loss surface` vs `val-loss surface`.
 
-## 14. Authors / Course / Context
+## 13. Authors / Course / Context
 
 - Авторы — Павел Тищенко и Илья Воронин.
 - Контекст: проектная лабораторная работа по анализу loss landscape.
 - Статья-ориентир: Li et al., [*Visualizing the Loss Landscape of Neural Nets*](https://arxiv.org/abs/1712.09913) (NeurIPS 2018).
-
-## 15. Repository Policy
-
-- В текущей версии проекта отдельный файл лицензии не публикуется.
-- Для публичного OSS-релиза вопрос лицензирования должен быть согласован отдельно.
-
----
-
-## Дополнительно
-
-- Техническая детализация: `docs/implementation_report.md`
-- Сводка результатов: `docs/results_summary.md`
-- Синтетический тест и чек-лист проверки: `docs/final_gate.md`
-- Правила contribution: `docs/CONTRIBUTING.md`

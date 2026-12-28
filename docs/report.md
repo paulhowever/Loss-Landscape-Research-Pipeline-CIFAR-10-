@@ -105,7 +105,6 @@ RMSE, делённая на размах потери на том же сече�
 
 ## 9. Ссылки на артефакты
 
-- Ноутбук: `notebooks/main_analysis.ipynb`
 - Код: `src/train.py`, `src/surface.py`, `src/quadratic_fit.py`, `src/metrics.py`, `src/plotting.py`, `run_pipeline.py`
 - Артефакты (генерируются при запуске `run_pipeline.py`, хранятся локально):
   `data/processed/results/metrics_vs_radius_model1.csv`,
@@ -115,5 +114,4 @@ RMSE, делённая на размах потери на том же сече�
 - Чекпоинты: `data/processed/checkpoints/model1_final.pth`, `model2_final.pth`. Хранятся локально; SHA-256, точность и ход обучения — в [trained_run.json](trained_run.json)
 - Ошибки приближений и хеши весов каждого сечения: [trained_surfaces.json](trained_surfaces.json)
 - Прежний отчёт в PDF (6 мая 2026): [archive/отчет.pdf](archive/отчет.pdf), его числа заменены этими
-- Документы постановки: `docs/task_sources.md`, `docs/voluntary_requirements_checklist.md`
-- Краткая сводка и воспроизводимость: `docs/results_summary.md`, `docs/reproducibility.md`, `docs/abstract.md`
+- Краткая сводка и воспроизводимость: `docs/results_summary.md`, `docs/reproducibility.md`
